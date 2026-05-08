@@ -1,0 +1,136 @@
+---
+title: "Project"
+author: "Sean Yu"
+date: "2023-07-27"
+output: pdf_document
+---
+
+
+
+```{r}
+load("NHANES.RData")
+library(FSA)
+
+NHANES_2 <- subset(NHANES, age>=18 & !is.na(poverty_ratio) & !is.na(bmi) & !is.na(high_cholesterol) & !is.na(education) & !is.na(HDL_cholesterol) & !is.na(total_cholesterol) & !is.na(diabetes))
+
+range(NHANES$age)
+range(NHANES_2$age)
+sum(NHANES$age < 20)
+sum(NHANES_2$age < 20)
+
+sum(is.na(NHANES$poverty_ratio))
+sum(is.na(NHANES_2$poverty_ratio))
+
+sum(is.na(NHANES$bmi))
+sum(is.na(NHANES_2$bmi))
+
+sum(is.na(NHANES$education))
+sum(is.na(NHANES_2$education))
+
+sum(is.na(NHANES$high_cholesterol))
+sum(is.na(NHANES_2$high_cholesterol))
+
+sum(is.na(NHANES$HDL_cholesterol))
+sum(is.na(NHANES_2$HDL_cholesterol))
+
+sum(is.na(NHANES$total_cholesterol))
+sum(is.na(NHANES_2$total_cholesterol))
+
+sum(is.na(NHANES$diabetes))
+sum(is.na(NHANES_2$diabetes))
+```
+```{r}
+NHANES_2$total_cholesterol_hl <- ifelse(NHANES_2$total_cholesterol < 200, "Low Total", ifelse(NHANES_2$total_cholesterol >=200, "High Total", NA))
+NHANES_2$total_cholesterol_hl <- factor(NHANES_2$total_cholesterol_hl)
+data.class(NHANES_2$total_cholesterol_hl)
+table(NHANES_2$total_cholesterol_hl, exclude=F)
+
+NHANES_2$HDL_cholesterol_hl <- ifelse(NHANES_2$HDL_cholesterol < 45, "Low HDL", ifelse(NHANES_2$HDL_cholesterol >=45, "High HDL", NA))
+NHANES_2$HDL_cholesterol_hl <- factor(NHANES_2$HDL_cholesterol_hl)
+data.class(NHANES_2$HDL_cholesterol_hl)
+table(NHANES_2$HDL_cholesterol_hl, exclude=F)
+
+NHANES_2$poverty_ratio_hl <- ifelse(NHANES_2$poverty_ratio <= 1, "Poverty", ifelse(NHANES_2$poverty_ratio > 1, "No Poverty", NA))
+NHANES_2$poverty_ratio_hl <- factor(NHANES_2$poverty_ratio_hl)
+data.class(NHANES_2$poverty_ratio_hl)
+table(NHANES_2$poverty_ratio_hl, exclude=F)
+
+tapply(NHANES_2$poverty_ratio, NHANES_2$high_cholesterol, mean)
+table(NHANES_2$poverty_ratio_hl, NHANES_2$high_cholesterol)
+tapply(NHANES_2$poverty_ratio, NHANES_2$HDL_cholesterol_hl, mean)
+table(NHANES_2$poverty_ratio_hl, NHANES_2$HDL_cholesterol_hl)
+tapply(NHANES_2$poverty_ratio, NHANES_2$total_cholesterol_hl, mean)
+table(NHANES_2$poverty_ratio_hl, NHANES_2$total_cholesterol_hl)
+
+t.test(poverty_ratio ~ high_cholesterol, data=NHANES_2, var.equal=T)
+t.test(poverty_ratio ~ total_cholesterol_hl, data=NHANES_2, var.equal=T)
+t.test(poverty_ratio ~ HDL_cholesterol_hl, data=NHANES_2, var.equal=T)
+
+wilcox.test(poverty_ratio ~ high_cholesterol, data=NHANES_2)
+wilcox.test(poverty_ratio ~ total_cholesterol_hl, data=NHANES_2)
+wilcox.test(poverty_ratio ~ HDL_cholesterol_hl, data=NHANES_2)
+
+chi1 <- table(NHANES_2$poverty_ratio_hl, NHANES_2$total_cholesterol_hl)
+chisq.test(chi1)
+
+chi2 <- table(NHANES_2$poverty_ratio_hl, NHANES_2$HDL_cholesterol_hl)
+chisq.test(chi2)
+
+chi3 <- table(NHANES_2$poverty_ratio_hl, NHANES_2$high_cholesterol)
+chisq.test(chi3)
+```
+
+```{r}
+mean(NHANES_2$bmi)
+sd(NHANES_2$bmi)
+
+table(NHANES_2$education, exclude=F)
+
+tapply(NHANES_2$bmi, NHANES_2$high_cholesterol, sd)
+tapply(NHANES_2$bmi, NHANES_2$high_cholesterol, mean)
+table(NHANES_2$education, NHANES_2$high_cholesterol, exclude=F)
+
+t.test(bmi ~ high_cholesterol, data=NHANES_2, var.equal=T)
+
+chi3 <- table(NHANES_2$education, NHANES_2$high_cholesterol)
+chisq.test(chi3)
+```
+
+
+
+```{r}
+NHANES_2$diabetes_yn <- ifelse(NHANES_2$diabetes == "Yes", "Yes", ifelse(NHANES_2$diabetes == "Borderline" | NHANES_2$diabetes == "No", "No", NA))
+NHANES_2$diabetes_yn <- factor(NHANES_2$diabetes_yn)
+data.class(NHANES_2$diabetes_yn)
+table(NHANES_2$diabetes_yn, exclude=F)
+
+NHANES_2$poverty_ratio_hl <- relevel(NHANES_2$poverty_ratio_hl, ref="No Poverty")
+NHANES_2$education <- relevel(NHANES_2$education, ref="College graduate or above")
+
+multi <- glm(high_cholesterol ~ poverty_ratio_hl + age + sex + bmi + diabetes_yn + education, family=binomial(link='logit'), data=NHANES_2)
+summary(multi, CI=TRUE)
+exp(cbind(coef(multi), confint(multi)))
+
+multi_1 <- glm(high_cholesterol ~ poverty_ratio_hl, family=binomial(link='logit'), data=NHANES_2)
+summary(multi_1, CI=TRUE)
+exp(cbind(coef(multi_1), confint(multi_1)))
+
+multi_2 <- glm(total_cholesterol_hl ~ poverty_ratio + age + sex + bmi + diabetes_yn + education, family=binomial(link='logit'), data=NHANES_2)
+summary(multi_2)
+exp(cbind(coef(multi_2), confint(multi_2)))
+
+multi_3 <- glm(HDL_cholesterol_hl ~ poverty_ratio + age + sex + bmi + diabetes_yn + education, family=binomial(link='logit'), data=NHANES_2)
+summary(multi_3)
+exp(cbind(coef(multi_3), confint(multi_3)))
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(pROC)
+
+roc(multi$y, multi$fitted, ci=TRUE, plot=TRUE, print.auc=TRUE)
+roc(multi_2$y, multi_2$fitted, ci=TRUE, plot=TRUE, print.auc=TRUE)
+roc(multi_3$y, multi_3$fitted, ci=TRUE, plot=TRUE, print.auc=TRUE)
+```
+
